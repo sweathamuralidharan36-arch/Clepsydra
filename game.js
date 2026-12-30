@@ -778,25 +778,50 @@
     const { x, y, radius, pressure } = gauge;
     ctx.save();
 
-    // Outer brass/ink bezel
+    // Outer brass/ink bezel (pulses crimson when pressure is critical)
+    const isCritical = pressure >= 0.78;
+    const isWarning = pressure >= 0.58 && !isCritical;
     ctx.beginPath();
     ctx.arc(x, y, radius, 0, Math.PI * 2);
     ctx.fillStyle = "#f4e7c6";
     ctx.fill();
     ctx.lineWidth = 5;
-    ctx.strokeStyle = "#3a2c1e";
+    ctx.strokeStyle =
+      isCritical && Math.sin(state.elapsed * 10) > 0 ? "#9e2a2b" : "#3a2c1e";
     ctx.stroke();
 
-    // Tick marks (right side 8-10 is high-pressure danger zone)
+    // Colored pressure zone arcs (Green -> Yellow -> Red)
+    const startAng = Math.PI * 0.75;
+    const totalAng = Math.PI * 1.5;
+    const zones = [
+      { from: 0, to: 0.55, color: "#2e7d32" },
+      { from: 0.55, to: 0.8, color: "#d49a2a" },
+      { from: 0.8, to: 1.0, color: "#9e2a2b" },
+    ];
+    for (const z of zones) {
+      ctx.beginPath();
+      ctx.arc(
+        x,
+        y,
+        radius - 9,
+        startAng + totalAng * z.from,
+        startAng + totalAng * z.to
+      );
+      ctx.strokeStyle = z.color;
+      ctx.lineWidth = 6;
+      ctx.stroke();
+    }
+
+    // Tick marks
     for (let i = 0; i <= 10; i++) {
-      const ang = Math.PI * 0.75 + (Math.PI * 1.5 * i) / 10;
-      const inner = radius - 12;
+      const ang = startAng + (totalAng * i) / 10;
+      const inner = radius - 14;
       const outer = radius - 5;
       ctx.beginPath();
       ctx.moveTo(x + Math.cos(ang) * inner, y + Math.sin(ang) * inner);
       ctx.lineTo(x + Math.cos(ang) * outer, y + Math.sin(ang) * outer);
       ctx.lineWidth = i % 5 === 0 ? 2.5 : 1.2;
-      ctx.strokeStyle = i >= 8 ? "#9e2a2b" : "#231c15";
+      ctx.strokeStyle = "#231c15";
       ctx.stroke();
     }
 
@@ -822,6 +847,17 @@
     ctx.font = "bold 11px Georgia, serif";
     ctx.textAlign = "center";
     ctx.fillText("PRESSURE", x, y + 26);
+
+    // Warning banner when pressure approaches critical limit
+    if (isCritical) {
+      ctx.fillStyle = "#9e2a2b";
+      ctx.font = "bold 13px Georgia, serif";
+      ctx.fillText("CRITICAL PRESSURE!", x, y - radius - 10);
+    } else if (isWarning) {
+      ctx.fillStyle = "#b2760a";
+      ctx.font = "bold 12px Georgia, serif";
+      ctx.fillText("HIGH PRESSURE", x, y - radius - 10);
+    }
     ctx.restore();
   }
 
