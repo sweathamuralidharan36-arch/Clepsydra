@@ -246,8 +246,9 @@
 
     m.gateOpen = !m.gateOpen;
 
-    // Timing-based gate control: bonus for toggling during the optimal window
-    const inTimingWindow = m.timingPhase >= 0.35 && m.timingPhase <= 0.65;
+    // Timing-based gate control: tighter window at higher cycles
+    const halfWin = state.isTutorial ? 0.15 : Math.max(0.08, 0.15 - (state.level - 1) * 0.03);
+    const inTimingWindow = Math.abs(m.timingPhase - 0.5) <= halfWin;
     if (inTimingWindow) {
       state.score += 30 * state.combo;
       state.combo = Math.min(8, state.combo + 1);
@@ -389,7 +390,7 @@
 
     state.elapsed += dt;
     state.level = 1 + Math.floor(state.elapsed / 20);
-    state.pipePulse = (state.pipePulse + dt * 45) % 40;
+    state.pipePulse = (state.pipePulse + dt * (45 + state.level * 18)) % 40;
 
     // Passive ink regen & vessel drain (closed gates hold water in)
     state.ink = Math.min(state.maxInk, state.ink + dt * 11);
@@ -411,14 +412,15 @@
     if (clepsydraMachines[0].gateOpen) clepsydraMachines[0].gearAngle += dt * gearSpeed;
     if (clepsydraMachines[1].gateOpen) clepsydraMachines[1].gearAngle -= dt * gearSpeed;
 
-    // Advance timing-based gate pulse
-    clepsydraMachines[0].timingPhase = (clepsydraMachines[0].timingPhase + dt * 0.55) % 1;
-    clepsydraMachines[1].timingPhase = (clepsydraMachines[1].timingPhase + dt * 0.55) % 1;
+    // Advance timing-based gate pulse (faster at higher cycles)
+    const pulseSpeed = state.isTutorial ? 0.5 : 0.55 + (state.level - 1) * 0.15;
+    clepsydraMachines[0].timingPhase = (clepsydraMachines[0].timingPhase + dt * pulseSpeed) % 1;
+    clepsydraMachines[1].timingPhase = (clepsydraMachines[1].timingPhase + dt * pulseSpeed) % 1;
 
-    // Water-drip siphon system: drips from clepsydra machines into vessels when gate is open
+    // Water-drip siphon system: faster drips at higher cycles
     state.siphonTimer -= dt;
     if (state.siphonTimer <= 0) {
-      state.siphonTimer = 0.45;
+      state.siphonTimer = Math.max(0.22, 0.45 - (state.level - 1) * 0.08);
       clepsydraMachines.forEach((m, idx) => {
         if (m.gateOpen) {
           state.siphonDrops.push({
@@ -452,11 +454,11 @@
       state.spawnTimer = Math.max(0.38, 1.25 - state.level * 0.08);
     }
 
-    // Spawn & update moving ink spills that block paths (disabled in Tutorial)
+    // Spawn & update moving ink spills that block paths (more frequent in higher cycles)
     if (!state.isTutorial) {
       state.spillTimer -= dt;
-      if (state.spillTimer <= 0 && state.inkSpills.length < 2 + state.level) {
-        state.spillTimer = Math.max(4, 9 - state.level * 0.7);
+      if (state.spillTimer <= 0 && state.inkSpills.length < 3 + state.level) {
+        state.spillTimer = Math.max(2.2, 6.5 - state.level * 1.1);
         const fromLeft = Math.random() < 0.5;
         state.inkSpills.push({
           x: fromLeft ? 50 : LOGICAL_W - 50,
@@ -812,7 +814,8 @@
     ctx.translate(m.gateX, m.gateY);
 
     // Timing-based pulse ring around gate
-    const inWindow = m.timingPhase >= 0.35 && m.timingPhase <= 0.65;
+    const halfWin = state.isTutorial ? 0.15 : Math.max(0.08, 0.15 - (state.level - 1) * 0.03);
+    const inWindow = Math.abs(m.timingPhase - 0.5) <= halfWin;
     const ringRadius = 17 + Math.sin(m.timingPhase * Math.PI) * 7;
     ctx.beginPath();
     ctx.arc(0, 0, ringRadius, 0, Math.PI * 2);
