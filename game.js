@@ -114,8 +114,8 @@
 
   // Laboratory layout
   const vessels = [
-    { id: "left", x: 185, y: 430, w: 110, h: 120, level: 68 },
-    { id: "right", x: LOGICAL_W - 185, y: 430, w: 110, h: 120, level: 68 },
+    { id: "left", x: 185, y: 430, w: 110, h: 120, level: 45, targetLevel: 75 },
+    { id: "right", x: LOGICAL_W - 185, y: 430, w: 110, h: 120, level: 45, targetLevel: 75 },
   ];
 
   const gauge = {
@@ -168,10 +168,10 @@
     state.siphonDrops = [];
     state.siphonTimer = 0;
     state.particles = [];
-    vessels[0].level = 68;
-    vessels[1].level = 68;
-    clepsydraMachines[0].gateOpen = true;
-    clepsydraMachines[1].gateOpen = true;
+    vessels[0].level = 45;
+    vessels[1].level = 45;
+    clepsydraMachines[0].gateOpen = false;
+    clepsydraMachines[1].gateOpen = false;
     clepsydraMachines[0].alignment = -1;
     clepsydraMachines[1].alignment = 1;
     gauge.pressure = 0.68;
@@ -228,7 +228,16 @@
   function toggleGate(index) {
     if (!state.running || state.paused) return;
     const m = clepsydraMachines[index];
-    if (!m) return;
+    const v = vessels[index];
+    if (!m || !v) return;
+
+    // Require vessel to reach its target water level before opening the gate
+    if (!m.gateOpen && v.level < v.targetLevel) {
+      playTone(160, 0.14, "sawtooth", 0.05);
+      spawnParticles(m.gateX, m.gateY, "#9e2a2b", 6);
+      return;
+    }
+
     m.gateOpen = !m.gateOpen;
     playTone(m.gateOpen ? 440 : 280, 0.09, "triangle", 0.05);
   }
@@ -646,10 +655,22 @@
       ctx.stroke();
     }
 
+    // Target water level line
+    const targetY = top + v.h - (v.h - 10) * (v.targetLevel / 100) - 3;
+    ctx.save();
+    ctx.strokeStyle = v.level >= v.targetLevel ? "#2e7d32" : "#c28b22";
+    ctx.lineWidth = 2;
+    ctx.setLineDash([5, 4]);
+    ctx.beginPath();
+    ctx.moveTo(left + 2, targetY);
+    ctx.lineTo(left + v.w - 2, targetY);
+    ctx.stroke();
+    ctx.restore();
+
     ctx.fillStyle = "#2c2218";
     ctx.font = "bold 12px Georgia, serif";
     ctx.textAlign = "center";
-    ctx.fillText(`${Math.ceil(v.level)}%`, v.x, top + v.h + 18);
+    ctx.fillText(`${Math.ceil(v.level)}% / ${v.targetLevel}%`, v.x, top + v.h + 18);
     ctx.restore();
   }
 
