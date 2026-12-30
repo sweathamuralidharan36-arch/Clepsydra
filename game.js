@@ -499,14 +499,39 @@
     ctx.fillStyle = "rgba(255, 250, 236, 0.45)";
     ctx.fillRect(left, top, v.w, v.h);
 
-    // Water fill
+    // Water fill with animated surface wave
     const ratio = Math.max(0, Math.min(1, v.level / 100));
     const fillH = (v.h - 10) * ratio;
-    const waterGrad = ctx.createLinearGradient(0, top + v.h - fillH, 0, top + v.h);
-    waterGrad.addColorStop(0, "rgba(74, 158, 188, 0.82)");
-    waterGrad.addColorStop(1, "rgba(38, 96, 124, 0.9)");
-    ctx.fillStyle = waterGrad;
-    ctx.fillRect(left + 4, top + v.h - fillH - 3, v.w - 8, fillH);
+    const waterTop = top + v.h - fillH - 3;
+
+    if (fillH > 1) {
+      const waterGrad = ctx.createLinearGradient(0, waterTop, 0, top + v.h);
+      waterGrad.addColorStop(0, "rgba(74, 158, 188, 0.85)");
+      waterGrad.addColorStop(1, "rgba(38, 96, 124, 0.92)");
+      ctx.fillStyle = waterGrad;
+
+      ctx.beginPath();
+      ctx.moveTo(left + 4, top + v.h - 3);
+      ctx.lineTo(left + 4, waterTop);
+      for (let wx = 4; wx <= v.w - 4; wx += 8) {
+        const wave = Math.sin(state.elapsed * 4 + wx * 0.12 + (v.id === "left" ? 0 : 2)) * 2.2;
+        ctx.lineTo(left + wx, waterTop + wave);
+      }
+      ctx.lineTo(left + v.w - 4, top + v.h - 3);
+      ctx.closePath();
+      ctx.fill();
+
+      // Surface meniscus highlight
+      ctx.strokeStyle = "rgba(220, 246, 255, 0.7)";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      for (let wx = 4; wx <= v.w - 4; wx += 8) {
+        const wave = Math.sin(state.elapsed * 4 + wx * 0.12 + (v.id === "left" ? 0 : 2)) * 2.2;
+        if (wx === 4) ctx.moveTo(left + wx, waterTop + wave);
+        else ctx.lineTo(left + wx, waterTop + wave);
+      }
+      ctx.stroke();
+    }
 
     // Ink-drawn vessel outline
     ctx.strokeStyle = "#231c15";
