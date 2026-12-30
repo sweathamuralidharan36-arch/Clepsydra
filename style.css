@@ -214,3 +214,11 @@ body {
   line-height: 1.6;
   color: var(--ink-black);
 }
+
+.overlay-actions {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  flex-wrap: wrap;
+}

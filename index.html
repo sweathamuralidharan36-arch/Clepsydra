@@ -1,11 +1,13 @@
 <!DOCTYPE html>
 <html lang="en">
+
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <title>Ink-Stroke Clepsydra</title>
   <link rel="stylesheet" href="style.css" />
 </head>
+
 <body>
   <div class="parchment-frame">
     <header class="hud">
@@ -27,6 +29,7 @@
         </div>
         <button id="mute-btn" class="ink-btn" aria-label="Toggle Sound">Sound: On</button>
         <button id="pause-btn" class="ink-btn">Pause</button>
+        <button id="restart-btn" class="ink-btn">Restart</button>
       </div>
     </header>
 
@@ -46,7 +49,10 @@
             <li>Strokes dry and fade after a few seconds.</li>
             <li>Keep the Clepsydra basin from running dry!</li>
           </ul>
-          <button id="start-btn" class="ink-btn primary">Begin Cycle</button>
+          <div class="overlay-actions">
+            <button id="level-select-btn" class="ink-btn">Level: Cycle 1</button>
+            <button id="start-btn" class="ink-btn primary">Start Game</button>
+          </div>
         </div>
       </div>
     </main>
@@ -54,4 +60,5 @@
 
   <script src="game.js"></script>
 </body>
+
 </html>

@@ -10,7 +10,9 @@
   const overlayTitle = document.getElementById("overlay-title");
   const overlayDesc = document.getElementById("overlay-desc");
   const startBtn = document.getElementById("start-btn");
+  const levelSelectBtn = document.getElementById("level-select-btn");
   const pauseBtn = document.getElementById("pause-btn");
+  const restartBtn = document.getElementById("restart-btn");
   const muteBtn = document.getElementById("mute-btn");
 
   const LOGICAL_W = 960;
@@ -129,6 +131,7 @@
   ];
 
   // Game state
+  let selectedStartLevel = 1;
   const state = {
     running: false,
     paused: false,
@@ -153,10 +156,10 @@
     state.gameOver = false;
     state.score = 0;
     state.combo = 1;
-    state.level = 1;
+    state.level = selectedStartLevel;
     state.ink = 100;
     state.spawnTimer = 0.6;
-    state.elapsed = 0;
+    state.elapsed = (selectedStartLevel - 1) * 20;
     state.strokes = [];
     state.activeStroke = null;
     state.drops = [];
@@ -634,6 +637,11 @@
     requestAnimationFrame(loop);
   }
 
+  levelSelectBtn.addEventListener("click", () => {
+    selectedStartLevel = (selectedStartLevel % 3) + 1;
+    levelSelectBtn.textContent = `Level: Cycle ${selectedStartLevel}`;
+  });
+
   startBtn.addEventListener("click", () => {
     overlay.classList.add("hidden");
     resetGame();
@@ -643,6 +651,11 @@
     if (!state.running) return;
     state.paused = !state.paused;
     pauseBtn.textContent = state.paused ? "Resume" : "Pause";
+  });
+
+  restartBtn.addEventListener("click", () => {
+    overlay.classList.add("hidden");
+    resetGame();
   });
 
   muteBtn.addEventListener("click", () => {
