@@ -118,8 +118,8 @@
 
   // Laboratory layout
   const vessels = [
-    { id: "left", x: 185, y: 430, w: 110, h: 120, level: 45, targetLevel: 75 },
-    { id: "right", x: LOGICAL_W - 185, y: 430, w: 110, h: 120, level: 45, targetLevel: 75 },
+    { id: "left", x: 185, y: 430, w: 110, h: 120, level: 45, targetLevel: 75, targetReached: false },
+    { id: "right", x: LOGICAL_W - 185, y: 430, w: 110, h: 120, level: 45, targetLevel: 75, targetReached: false },
   ];
 
   const gauge = {
@@ -130,8 +130,8 @@
   };
 
   const clepsydraMachines = [
-    { id: "left", x: 315, y: 505, gearAngle: 0, gateOpen: false, gateX: 252, gateY: 505, alignment: -1, timingPhase: 0 },
-    { id: "right", x: LOGICAL_W - 315, y: 505, gearAngle: 0, gateOpen: false, gateX: LOGICAL_W - 252, gateY: 505, alignment: 1, timingPhase: 0.5 },
+    { id: "left", x: 315, y: 505, gearAngle: 0, gateOpen: false, gateAnim: 0, gateX: 252, gateY: 505, alignment: -1, timingPhase: 0 },
+    { id: "right", x: LOGICAL_W - 315, y: 505, gearAngle: 0, gateOpen: false, gateAnim: 0, gateX: LOGICAL_W - 252, gateY: 505, alignment: 1, timingPhase: 0.5 },
   ];
 
   // Game state
@@ -182,8 +182,12 @@
     state.particles = [];
     vessels[0].level = 45;
     vessels[1].level = 45;
+    vessels[0].targetReached = false;
+    vessels[1].targetReached = false;
     clepsydraMachines[0].gateOpen = false;
     clepsydraMachines[1].gateOpen = false;
+    clepsydraMachines[0].gateAnim = 0;
+    clepsydraMachines[1].gateAnim = 0;
     clepsydraMachines[0].alignment = -1;
     clepsydraMachines[1].alignment = 1;
     gauge.pressure = 0.3;
@@ -437,10 +441,13 @@
     if (clepsydraMachines[0].gateOpen) clepsydraMachines[0].gearAngle += dt * gearSpeed;
     if (clepsydraMachines[1].gateOpen) clepsydraMachines[1].gearAngle -= dt * gearSpeed;
 
-    // Advance timing-based gate pulse (faster at higher cycles)
+    // Advance timing-based gate pulse & smooth gate movement animation
     const pulseSpeed = state.isTutorial ? 0.5 : 0.55 + (state.level - 1) * 0.15;
-    clepsydraMachines[0].timingPhase = (clepsydraMachines[0].timingPhase + dt * pulseSpeed) % 1;
-    clepsydraMachines[1].timingPhase = (clepsydraMachines[1].timingPhase + dt * pulseSpeed) % 1;
+    clepsydraMachines.forEach((m) => {
+      m.timingPhase = (m.timingPhase + dt * pulseSpeed) % 1;
+      const targetAnim = m.gateOpen ? 1 : 0;
+      m.gateAnim += (targetAnim - m.gateAnim) * Math.min(1, dt * 12);
+    });
 
     // Water-drip siphon system: faster drips at higher cycles
     state.siphonTimer -= dt;
@@ -468,6 +475,7 @@
         const alignEfficiency = 1 - Math.abs(clepsydraMachines[sd.vesselIndex].alignment) * 0.35;
         v.level = Math.min(100, v.level + 1.6 * Math.max(0.2, alignEfficiency));
         spawnParticles(sd.x, waterSurfaceY, "rgba(110, 195, 225, 0.9)", 4);
+        playTone(880 + Math.random() * 140, 0.045, "sine", 0.025);
         state.siphonDrops.splice(i, 1);
       }
     }
@@ -623,6 +631,17 @@
       p.vy += 180 * dt;
       p.life -= dt;
       if (p.life <= 0) state.particles.splice(i, 1);
+    }
+
+    // Visual feedback when a vessel reaches its target water level
+    for (const v of vessels) {
+      if (!v.targetReached && v.level >= v.targetLevel) {
+        v.targetReached = true;
+        spawnParticles(v.x, v.y + 20, "#2e7d32", 18);
+        playTone(740, 0.16, "sine", 0.06);
+      } else if (v.level < v.targetLevel) {
+        v.targetReached = false;
+      }
     }
 
     // Cycle completion: match target water level(s) without reaching critical pressure
@@ -868,18 +887,16 @@
     ctx.fill();
     ctx.stroke();
 
-    // Gate bar (horizontal = open, vertical = closed)
+    // Gate bar smoothly rotates between vertical (SHUT) and horizontal (OPEN)
+    ctx.save();
+    ctx.rotate((1 - m.gateAnim) * (Math.PI / 2));
     ctx.strokeStyle = "#f8efd8";
     ctx.lineWidth = 3;
     ctx.beginPath();
-    if (m.gateOpen) {
-      ctx.moveTo(-7, 0);
-      ctx.lineTo(7, 0);
-    } else {
-      ctx.moveTo(0, -7);
-      ctx.lineTo(0, 7);
-    }
+    ctx.moveTo(-7, 0);
+    ctx.lineTo(7, 0);
     ctx.stroke();
+    ctx.restore();
 
     // Keybind & state label
     ctx.fillStyle = "#2c2218";
@@ -1097,6 +1114,16 @@
       ctx.beginPath();
       ctx.arc(p.x, p.y, p.radius, 0, Math.PI * 2);
       ctx.fill();
+      ctx.restore();
+    }
+
+    // Critical pressure warning vignette animation
+    if (state.running && gauge.pressure >= 0.78) {
+      const pulse = (Math.sin(state.elapsed * 8) * 0.5 + 0.5) * 0.25;
+      ctx.save();
+      ctx.strokeStyle = `rgba(158, 42, 43, ${0.25 + pulse})`;
+      ctx.lineWidth = 14;
+      ctx.strokeRect(7, 7, LOGICAL_W - 14, LOGICAL_H - 14);
       ctx.restore();
     }
   }
