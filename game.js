@@ -126,8 +126,8 @@
   };
 
   const clepsydraMachines = [
-    { id: "left", x: 315, y: 505, gearAngle: 0, gateOpen: true, gateX: 252, gateY: 505, alignment: -1 },
-    { id: "right", x: LOGICAL_W - 315, y: 505, gearAngle: 0, gateOpen: true, gateX: LOGICAL_W - 252, gateY: 505, alignment: 1 },
+    { id: "left", x: 315, y: 505, gearAngle: 0, gateOpen: false, gateX: 252, gateY: 505, alignment: -1, timingPhase: 0 },
+    { id: "right", x: LOGICAL_W - 315, y: 505, gearAngle: 0, gateOpen: false, gateX: LOGICAL_W - 252, gateY: 505, alignment: 1, timingPhase: 0.5 },
   ];
 
   // Game state
@@ -239,7 +239,18 @@
     }
 
     m.gateOpen = !m.gateOpen;
-    playTone(m.gateOpen ? 440 : 280, 0.09, "triangle", 0.05);
+
+    // Timing-based gate control: bonus for toggling during the optimal window
+    const inTimingWindow = m.timingPhase >= 0.35 && m.timingPhase <= 0.65;
+    if (inTimingWindow) {
+      state.score += 30 * state.combo;
+      state.combo = Math.min(8, state.combo + 1);
+      spawnParticles(m.gateX, m.gateY, "#c28b22", 12);
+      playTone(660, 0.12, "sine", 0.06);
+    } else {
+      state.combo = 1;
+      playTone(m.gateOpen ? 380 : 240, 0.09, "triangle", 0.04);
+    }
   }
 
   function adjustAlignment(index, delta) {
@@ -394,6 +405,10 @@
     const gearSpeed = 0.6 + gauge.pressure * 2.2;
     if (clepsydraMachines[0].gateOpen) clepsydraMachines[0].gearAngle += dt * gearSpeed;
     if (clepsydraMachines[1].gateOpen) clepsydraMachines[1].gearAngle -= dt * gearSpeed;
+
+    // Advance timing-based gate pulse
+    clepsydraMachines[0].timingPhase = (clepsydraMachines[0].timingPhase + dt * 0.55) % 1;
+    clepsydraMachines[1].timingPhase = (clepsydraMachines[1].timingPhase + dt * 0.55) % 1;
 
     // Water-drip siphon system: drips from clepsydra machines into vessels when gate is open
     state.siphonTimer -= dt;
@@ -708,6 +723,16 @@
     // Draw interactive sluice gate valve on the pipe
     ctx.save();
     ctx.translate(m.gateX, m.gateY);
+
+    // Timing-based pulse ring around gate
+    const inWindow = m.timingPhase >= 0.35 && m.timingPhase <= 0.65;
+    const ringRadius = 17 + Math.sin(m.timingPhase * Math.PI) * 7;
+    ctx.beginPath();
+    ctx.arc(0, 0, ringRadius, 0, Math.PI * 2);
+    ctx.strokeStyle = inWindow ? "rgba(46, 125, 50, 0.85)" : "rgba(194, 139, 34, 0.45)";
+    ctx.lineWidth = inWindow ? 3 : 1.5;
+    ctx.stroke();
+
     ctx.fillStyle = m.gateOpen ? "#2e7d9b" : "#9e2a2b";
     ctx.strokeStyle = "#231c15";
     ctx.lineWidth = 2.5;
