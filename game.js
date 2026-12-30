@@ -126,8 +126,8 @@
   };
 
   const clepsydraMachines = [
-    { id: "left", x: 315, y: 505, gearAngle: 0, gateOpen: true, gateX: 252, gateY: 505 },
-    { id: "right", x: LOGICAL_W - 315, y: 505, gearAngle: 0, gateOpen: true, gateX: LOGICAL_W - 252, gateY: 505 },
+    { id: "left", x: 315, y: 505, gearAngle: 0, gateOpen: true, gateX: 252, gateY: 505, alignment: -1 },
+    { id: "right", x: LOGICAL_W - 315, y: 505, gearAngle: 0, gateOpen: true, gateX: LOGICAL_W - 252, gateY: 505, alignment: 1 },
   ];
 
   // Game state
@@ -172,6 +172,8 @@
     vessels[1].level = 68;
     clepsydraMachines[0].gateOpen = true;
     clepsydraMachines[1].gateOpen = true;
+    clepsydraMachines[0].alignment = -1;
+    clepsydraMachines[1].alignment = 1;
     gauge.pressure = 0.68;
     pauseBtn.textContent = "Pause";
     updateHUD();
@@ -231,6 +233,14 @@
     playTone(m.gateOpen ? 440 : 280, 0.09, "triangle", 0.05);
   }
 
+  function adjustAlignment(index, delta) {
+    if (!state.running || state.paused) return;
+    const m = clepsydraMachines[index];
+    if (!m) return;
+    m.alignment = Math.max(-2, Math.min(2, m.alignment + delta));
+    playTone(m.alignment === 0 ? 587 : 360, 0.08, "sine", 0.05);
+  }
+
   function startStroke(e) {
     if (!state.running || state.paused) return;
     const pos = getCanvasPos(e);
@@ -240,6 +250,12 @@
       const m = clepsydraMachines[i];
       if (Math.hypot(pos.x - m.gateX, pos.y - m.gateY) <= 22) {
         toggleGate(i);
+        return;
+      }
+      // Click on clepsydra machine gear to step alignment toward 0
+      if (Math.hypot(pos.x - m.x, pos.y - m.y) <= 26) {
+        const step = m.alignment === 0 ? 1 : -Math.sign(m.alignment);
+        adjustAlignment(i, step);
         return;
       }
     }
@@ -288,6 +304,14 @@
       toggleGate(0);
     } else if (key === "2" || key === "e" || key === "d" || e.key === "ArrowRight") {
       toggleGate(1);
+    } else if (key === "z") {
+      adjustAlignment(0, -1);
+    } else if (key === "x") {
+      adjustAlignment(0, 1);
+    } else if (key === "n") {
+      adjustAlignment(1, -1);
+    } else if (key === "m") {
+      adjustAlignment(1, 1);
     } else if (key === " " || key === "p") {
       if (!state.running) return;
       e.preventDefault();
@@ -385,7 +409,8 @@
       const v = vessels[sd.vesselIndex];
       const waterSurfaceY = v.y + v.h - (v.h - 10) * Math.max(0, Math.min(1, v.level / 100)) - 3;
       if (sd.y >= waterSurfaceY) {
-        v.level = Math.min(100, v.level + 1.4);
+        const alignEfficiency = 1 - Math.abs(clepsydraMachines[sd.vesselIndex].alignment) * 0.35;
+        v.level = Math.min(100, v.level + 1.6 * Math.max(0.2, alignEfficiency));
         spawnParticles(sd.x, waterSurfaceY, "rgba(110, 195, 225, 0.9)", 4);
         state.siphonDrops.splice(i, 1);
       }
@@ -674,6 +699,17 @@
     ctx.textAlign = "center";
     const keyLabel = m.id === "left" ? "[1]" : "[2]";
     ctx.fillText(`${keyLabel} ${m.gateOpen ? "OPEN" : "SHUT"}`, 0, -20);
+    ctx.restore();
+
+    // Alignment indicator above clepsydra machine
+    ctx.save();
+    ctx.translate(m.x, m.y - 34);
+    ctx.fillStyle = m.alignment === 0 ? "#2e7d32" : "#9e2a2b";
+    ctx.font = "bold 11px Georgia, serif";
+    ctx.textAlign = "center";
+    const alignKeys = m.id === "left" ? "[Z/X]" : "[N/M]";
+    const alignText = m.alignment === 0 ? "ALIGNED" : `TILT ${m.alignment > 0 ? "+" : ""}${m.alignment}`;
+    ctx.fillText(`${alignKeys} ${alignText}`, 0, 0);
     ctx.restore();
   }
 
