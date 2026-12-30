@@ -174,7 +174,7 @@
     clepsydraMachines[1].gateOpen = false;
     clepsydraMachines[0].alignment = -1;
     clepsydraMachines[1].alignment = 1;
-    gauge.pressure = 0.68;
+    gauge.pressure = 0.3;
     pauseBtn.textContent = "Pause";
     updateHUD();
   }
@@ -391,15 +391,14 @@
     if (clepsydraMachines[0].gateOpen) vessels[0].level -= drain;
     if (clepsydraMachines[1].gateOpen) vessels[1].level -= drain;
 
-    // Central pressure gauge reflects open-gate vessel pressure
-    const openCount = (clepsydraMachines[0].gateOpen ? 1 : 0) + (clepsydraMachines[1].gateOpen ? 1 : 0);
-    const targetPressure =
-      openCount === 0
-        ? 0.08
-        : ((clepsydraMachines[0].gateOpen ? vessels[0].level : 0) +
-            (clepsydraMachines[1].gateOpen ? vessels[1].level : 0)) /
-          (100 * openCount);
-    gauge.pressure += (Math.max(0, Math.min(1, targetPressure)) - gauge.pressure) * dt * 4;
+    // Central pressure gauge increases when water flow is poorly managed:
+    // - misaligned clepsydra machines
+    // - imbalance between left & right vessels
+    const misalignment = Math.abs(clepsydraMachines[0].alignment) + Math.abs(clepsydraMachines[1].alignment);
+    const vesselImbalance = Math.abs(vessels[0].level - vessels[1].level) / 100;
+    const pressureRise = (misalignment * 0.025 + vesselImbalance * 0.06) * dt;
+    const pressureRelief = (misalignment === 0 ? 0.045 : 0.01) * dt;
+    gauge.pressure = Math.max(0.1, Math.min(1, gauge.pressure + pressureRise - pressureRelief));
 
     // Rotate clepsydra machine gears when their gate is open
     const gearSpeed = 0.6 + gauge.pressure * 2.2;
@@ -530,13 +529,14 @@
       if (p.life <= 0) state.particles.splice(i, 1);
     }
 
-    // Game over if either vessel runs dry
-    if (vessels[0].level <= 0 || vessels[1].level <= 0) {
+    // Game over if either vessel runs dry or central pressure ruptures
+    if (vessels[0].level <= 0 || vessels[1].level <= 0 || gauge.pressure >= 0.98) {
       vessels[0].level = Math.max(0, vessels[0].level);
       vessels[1].level = Math.max(0, vessels[1].level);
       state.running = false;
       state.gameOver = true;
-      overlayTitle.textContent = "Laboratory Pressure Lost";
+      overlayTitle.textContent =
+        gauge.pressure >= 0.98 ? "Central Gauge Overpressure!" : "Laboratory Pressure Lost";
       overlayDesc.innerHTML = `Final Score: <strong>${Math.floor(state.score)}</strong> &bull; Reached Cycle <strong>${state.level}</strong>`;
       startBtn.textContent = "Begin New Cycle";
       overlay.classList.remove("hidden");
@@ -787,7 +787,7 @@
     ctx.strokeStyle = "#3a2c1e";
     ctx.stroke();
 
-    // Tick marks
+    // Tick marks (right side 8-10 is high-pressure danger zone)
     for (let i = 0; i <= 10; i++) {
       const ang = Math.PI * 0.75 + (Math.PI * 1.5 * i) / 10;
       const inner = radius - 12;
@@ -796,7 +796,7 @@
       ctx.moveTo(x + Math.cos(ang) * inner, y + Math.sin(ang) * inner);
       ctx.lineTo(x + Math.cos(ang) * outer, y + Math.sin(ang) * outer);
       ctx.lineWidth = i % 5 === 0 ? 2.5 : 1.2;
-      ctx.strokeStyle = i <= 2 ? "#9e2a2b" : "#231c15";
+      ctx.strokeStyle = i >= 8 ? "#9e2a2b" : "#231c15";
       ctx.stroke();
     }
 
