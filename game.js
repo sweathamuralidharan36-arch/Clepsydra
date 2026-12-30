@@ -147,6 +147,8 @@
     strokes: [],
     activeStroke: null,
     drops: [],
+    siphonDrops: [],
+    siphonTimer: 0,
     particles: [],
   };
 
@@ -163,6 +165,8 @@
     state.strokes = [];
     state.activeStroke = null;
     state.drops = [];
+    state.siphonDrops = [];
+    state.siphonTimer = 0;
     state.particles = [];
     vessels[0].level = 68;
     vessels[1].level = 68;
@@ -358,6 +362,35 @@
     if (clepsydraMachines[0].gateOpen) clepsydraMachines[0].gearAngle += dt * gearSpeed;
     if (clepsydraMachines[1].gateOpen) clepsydraMachines[1].gearAngle -= dt * gearSpeed;
 
+    // Water-drip siphon system: drips from clepsydra machines into vessels when gate is open
+    state.siphonTimer -= dt;
+    if (state.siphonTimer <= 0) {
+      state.siphonTimer = 0.45;
+      clepsydraMachines.forEach((m, idx) => {
+        if (m.gateOpen) {
+          state.siphonDrops.push({
+            vesselIndex: idx,
+            x: vessels[idx].x + (idx === 0 ? 18 : -18),
+            y: vessels[idx].y - 14,
+            vy: 60,
+          });
+        }
+      });
+    }
+
+    for (let i = state.siphonDrops.length - 1; i >= 0; i--) {
+      const sd = state.siphonDrops[i];
+      sd.vy += 260 * dt;
+      sd.y += sd.vy * dt;
+      const v = vessels[sd.vesselIndex];
+      const waterSurfaceY = v.y + v.h - (v.h - 10) * Math.max(0, Math.min(1, v.level / 100)) - 3;
+      if (sd.y >= waterSurfaceY) {
+        v.level = Math.min(100, v.level + 1.4);
+        spawnParticles(sd.x, waterSurfaceY, "rgba(110, 195, 225, 0.9)", 4);
+        state.siphonDrops.splice(i, 1);
+      }
+    }
+
     // Spawn drops
     state.spawnTimer -= dt;
     if (state.spawnTimer <= 0) {
@@ -488,6 +521,30 @@
     ctx.lineDashOffset = -state.pipePulse;
     ctx.stroke();
     ctx.restore();
+
+    // Siphon tubes arching from clepsydra machines into the top of each vessel
+    clepsydraMachines.forEach((m, idx) => {
+      const v = vessels[idx];
+      const nozzleX = v.x + (idx === 0 ? 18 : -18);
+      const nozzleY = v.y - 16;
+      ctx.save();
+      ctx.strokeStyle = "#3a2c1e";
+      ctx.lineWidth = 7;
+      ctx.lineCap = "round";
+      ctx.beginPath();
+      ctx.moveTo(m.x, m.y - 18);
+      ctx.quadraticCurveTo((m.x + nozzleX) / 2, v.y - 68, nozzleX, nozzleY);
+      ctx.stroke();
+
+      if (m.gateOpen) {
+        ctx.strokeStyle = "rgba(74, 158, 188, 0.8)";
+        ctx.lineWidth = 3;
+        ctx.setLineDash([8, 8]);
+        ctx.lineDashOffset = -state.pipePulse;
+        ctx.stroke();
+      }
+      ctx.restore();
+    });
   }
 
   function drawWaterVessel(v) {
@@ -700,6 +757,19 @@
 
     for (const s of state.strokes) drawStroke(s);
     if (state.activeStroke) drawStroke(state.activeStroke);
+
+    // Siphon droplets dripping into vessels
+    for (const sd of state.siphonDrops) {
+      ctx.save();
+      ctx.fillStyle = "rgba(74, 158, 188, 0.92)";
+      ctx.strokeStyle = "#234e63";
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.arc(sd.x, sd.y, 4, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.stroke();
+      ctx.restore();
+    }
 
     for (const d of state.drops) {
       ctx.save();
