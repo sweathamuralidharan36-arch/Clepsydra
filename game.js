@@ -589,6 +589,24 @@
       if (p.life <= 0) state.particles.splice(i, 1);
     }
 
+    // Level 1 / Tutorial completion: match target water level without reaching critical pressure
+    const targetMet = state.isTutorial
+      ? vessels[0].level >= vessels[0].targetLevel
+      : state.level === 1 &&
+        vessels[0].level >= vessels[0].targetLevel &&
+        vessels[1].level >= vessels[1].targetLevel;
+
+    if (targetMet && gauge.pressure < 0.78) {
+      state.running = false;
+      playTone(784, 0.22, "sine", 0.07);
+      overlayTitle.textContent = state.isTutorial ? "Tutorial Complete!" : "Cycle 1 Complete!";
+      overlayDesc.innerHTML = `Target water level matched safely! Score: <strong>${Math.floor(state.score)}</strong>`;
+      selectedStartLevel = state.isTutorial ? 1 : 2;
+      levelSelectBtn.textContent = `Level: Cycle ${selectedStartLevel}`;
+      startBtn.textContent = `Start Cycle ${selectedStartLevel}`;
+      overlay.classList.remove("hidden");
+    }
+
     // Game over if either vessel runs dry or central pressure ruptures
     if (vessels[0].level <= 0 || vessels[1].level <= 0 || gauge.pressure >= 0.98) {
       vessels[0].level = Math.max(0, vessels[0].level);
