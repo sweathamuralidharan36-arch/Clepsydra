@@ -126,8 +126,8 @@
   };
 
   const clepsydraMachines = [
-    { x: 315, y: 505, gearAngle: 0 },
-    { x: LOGICAL_W - 315, y: 505, gearAngle: 0 },
+    { id: "left", x: 315, y: 505, gearAngle: 0, gateOpen: true, gateX: 252, gateY: 505 },
+    { id: "right", x: LOGICAL_W - 315, y: 505, gearAngle: 0, gateOpen: true, gateX: LOGICAL_W - 252, gateY: 505 },
   ];
 
   // Game state
@@ -166,6 +166,8 @@
     state.particles = [];
     vessels[0].level = 68;
     vessels[1].level = 68;
+    clepsydraMachines[0].gateOpen = true;
+    clepsydraMachines[1].gateOpen = true;
     gauge.pressure = 0.68;
     pauseBtn.textContent = "Pause";
     updateHUD();
@@ -217,9 +219,28 @@
     };
   }
 
+  function toggleGate(index) {
+    if (!state.running || state.paused) return;
+    const m = clepsydraMachines[index];
+    if (!m) return;
+    m.gateOpen = !m.gateOpen;
+    playTone(m.gateOpen ? 440 : 280, 0.09, "triangle", 0.05);
+  }
+
   function startStroke(e) {
-    if (!state.running || state.paused || state.ink <= 2) return;
+    if (!state.running || state.paused) return;
     const pos = getCanvasPos(e);
+
+    // Check if player clicked a clepsydra gate valve
+    for (let i = 0; i < clepsydraMachines.length; i++) {
+      const m = clepsydraMachines[i];
+      if (Math.hypot(pos.x - m.gateX, pos.y - m.gateY) <= 22) {
+        toggleGate(i);
+        return;
+      }
+    }
+
+    if (state.ink <= 2) return;
     state.activeStroke = {
       points: [{ x: pos.x, y: pos.y, width: 7 }],
       life: 4.5,
@@ -256,6 +277,23 @@
   canvas.addEventListener("pointerdown", startStroke);
   canvas.addEventListener("pointermove", moveStroke);
   window.addEventListener("pointerup", endStroke);
+
+  window.addEventListener("keydown", (e) => {
+    const key = e.key.toLowerCase();
+    if (key === "1" || key === "q" || key === "a" || e.key === "ArrowLeft") {
+      toggleGate(0);
+    } else if (key === "2" || key === "e" || key === "d" || e.key === "ArrowRight") {
+      toggleGate(1);
+    } else if (key === " " || key === "p") {
+      if (!state.running) return;
+      e.preventDefault();
+      state.paused = !state.paused;
+      pauseBtn.textContent = state.paused ? "Resume" : "Pause";
+    } else if (key === "r") {
+      overlay.classList.add("hidden");
+      resetGame();
+    }
+  });
 
   function collideDropWithStroke(drop, stroke) {
     const pts = stroke.points;
@@ -299,20 +337,26 @@
     state.level = 1 + Math.floor(state.elapsed / 20);
     state.pipePulse = (state.pipePulse + dt * 45) % 40;
 
-    // Passive ink regen & vessel drain
+    // Passive ink regen & vessel drain (closed gates hold water in)
     state.ink = Math.min(state.maxInk, state.ink + dt * 11);
     const drain = dt * (2.2 + state.level * 0.3);
-    vessels[0].level -= drain;
-    vessels[1].level -= drain;
+    if (clepsydraMachines[0].gateOpen) vessels[0].level -= drain;
+    if (clepsydraMachines[1].gateOpen) vessels[1].level -= drain;
 
-    // Central pressure gauge reflects average vessel pressure
-    const avgLevel = (vessels[0].level + vessels[1].level) / 200;
-    gauge.pressure += (Math.max(0, Math.min(1, avgLevel)) - gauge.pressure) * dt * 4;
+    // Central pressure gauge reflects open-gate vessel pressure
+    const openCount = (clepsydraMachines[0].gateOpen ? 1 : 0) + (clepsydraMachines[1].gateOpen ? 1 : 0);
+    const targetPressure =
+      openCount === 0
+        ? 0.08
+        : ((clepsydraMachines[0].gateOpen ? vessels[0].level : 0) +
+            (clepsydraMachines[1].gateOpen ? vessels[1].level : 0)) /
+          (100 * openCount);
+    gauge.pressure += (Math.max(0, Math.min(1, targetPressure)) - gauge.pressure) * dt * 4;
 
-    // Rotate clepsydra machine gears based on pressure
+    // Rotate clepsydra machine gears when their gate is open
     const gearSpeed = 0.6 + gauge.pressure * 2.2;
-    clepsydraMachines[0].gearAngle += dt * gearSpeed;
-    clepsydraMachines[1].gearAngle -= dt * gearSpeed;
+    if (clepsydraMachines[0].gateOpen) clepsydraMachines[0].gearAngle += dt * gearSpeed;
+    if (clepsydraMachines[1].gateOpen) clepsydraMachines[1].gearAngle -= dt * gearSpeed;
 
     // Spawn drops
     state.spawnTimer -= dt;
@@ -516,6 +560,38 @@
     ctx.arc(0, 0, 5, 0, Math.PI * 2);
     ctx.fillStyle = "#231c15";
     ctx.fill();
+    ctx.restore();
+
+    // Draw interactive sluice gate valve on the pipe
+    ctx.save();
+    ctx.translate(m.gateX, m.gateY);
+    ctx.fillStyle = m.gateOpen ? "#2e7d9b" : "#9e2a2b";
+    ctx.strokeStyle = "#231c15";
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.arc(0, 0, 14, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Gate bar (horizontal = open, vertical = closed)
+    ctx.strokeStyle = "#f8efd8";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    if (m.gateOpen) {
+      ctx.moveTo(-7, 0);
+      ctx.lineTo(7, 0);
+    } else {
+      ctx.moveTo(0, -7);
+      ctx.lineTo(0, 7);
+    }
+    ctx.stroke();
+
+    // Keybind & state label
+    ctx.fillStyle = "#2c2218";
+    ctx.font = "bold 11px Georgia, serif";
+    ctx.textAlign = "center";
+    const keyLabel = m.id === "left" ? "[1]" : "[2]";
+    ctx.fillText(`${keyLabel} ${m.gateOpen ? "OPEN" : "SHUT"}`, 0, -20);
     ctx.restore();
   }
 
