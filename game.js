@@ -18,54 +18,80 @@
   canvas.width = LOGICAL_W;
   canvas.height = LOGICAL_H;
 
-  // Offscreen parchment texture for crisp 60fps rendering
+  // Offscreen scroll parchment texture
   const parchmentCanvas = document.createElement("canvas");
   parchmentCanvas.width = LOGICAL_W;
   parchmentCanvas.height = LOGICAL_H;
   const pCtx = parchmentCanvas.getContext("2d");
 
-  function buildParchmentTexture() {
+  function buildScrollParchment() {
+    // Base parchment gradient
     const grad = pCtx.createRadialGradient(
       LOGICAL_W * 0.5,
       LOGICAL_H * 0.45,
-      60,
+      80,
       LOGICAL_W * 0.5,
       LOGICAL_H * 0.5,
-      LOGICAL_W * 0.72
+      LOGICAL_W * 0.75
     );
-    grad.addColorStop(0, "#f7eed6");
-    grad.addColorStop(0.65, "#ecdab2");
-    grad.addColorStop(1, "#d5bc89");
+    grad.addColorStop(0, "#f8efd8");
+    grad.addColorStop(0.65, "#ecd9b0");
+    grad.addColorStop(1, "#cfa972");
     pCtx.fillStyle = grad;
     pCtx.fillRect(0, 0, LOGICAL_W, LOGICAL_H);
 
-    // Subtle paper grain & fibers
-    for (let i = 0; i < 2400; i++) {
+    // Paper grain & fibers
+    for (let i = 0; i < 2600; i++) {
       const x = Math.random() * LOGICAL_W;
       const y = Math.random() * LOGICAL_H;
       const alpha = Math.random() * 0.045;
-      pCtx.fillStyle = Math.random() > 0.5 ? `rgba(82, 58, 30, ${alpha})` : `rgba(255, 252, 240, ${alpha})`;
+      pCtx.fillStyle =
+        Math.random() > 0.5
+          ? `rgba(82, 58, 30, ${alpha})`
+          : `rgba(255, 252, 240, ${alpha})`;
       pCtx.fillRect(x, y, Math.random() * 2 + 1, Math.random() * 2 + 1);
     }
 
-    // Faint calligraphic measurement rings (clepsydra motif)
+    // Subtle alchemical / blueprint grid lines
     pCtx.save();
-    pCtx.strokeStyle = "rgba(92, 66, 36, 0.09)";
+    pCtx.strokeStyle = "rgba(92, 66, 36, 0.07)";
     pCtx.lineWidth = 1;
-    for (let r = 120; r <= 360; r += 80) {
+    for (let x = 60; x < LOGICAL_W - 40; x += 60) {
       pCtx.beginPath();
-      pCtx.arc(LOGICAL_W / 2, LOGICAL_H * 0.84, r, Math.PI, 0);
+      pCtx.moveTo(x, 28);
+      pCtx.lineTo(x, LOGICAL_H - 28);
+      pCtx.stroke();
+    }
+    for (let y = 60; y < LOGICAL_H - 40; y += 60) {
+      pCtx.beginPath();
+      pCtx.moveTo(28, y);
+      pCtx.lineTo(LOGICAL_W - 28, y);
       pCtx.stroke();
     }
     pCtx.restore();
-  }
-  buildParchmentTexture();
 
-  // Simple Web Audio synthesizer for gentle feedback
+    // Scroll wooden rollers (left & right edges)
+    const drawRoller = (x) => {
+      const rGrad = pCtx.createLinearGradient(x - 14, 0, x + 14, 0);
+      rGrad.addColorStop(0, "#4a321d");
+      rGrad.addColorStop(0.4, "#8a623c");
+      rGrad.addColorStop(1, "#3b2614");
+      pCtx.fillStyle = rGrad;
+      pCtx.fillRect(x - 12, 8, 24, LOGICAL_H - 16);
+      pCtx.strokeStyle = "#24170c";
+      pCtx.lineWidth = 2;
+      pCtx.strokeRect(x - 12, 8, 24, LOGICAL_H - 16);
+    };
+    drawRoller(14);
+    drawRoller(LOGICAL_W - 14);
+  }
+  buildScrollParchment();
+
+  // Web Audio synthesizer
   let audioCtx = null;
   let muted = false;
 
-  function playTone(freq, duration, type = "sine", gainVal = 0.06) {
+  function playTone(freq, duration, type = "sine", gainVal = 0.05) {
     if (muted) return;
     if (!audioCtx) {
       const AudioContext = window.AudioContext || window.webkitAudioContext;
@@ -84,6 +110,24 @@
     osc.stop(audioCtx.currentTime + duration);
   }
 
+  // Laboratory layout
+  const vessels = [
+    { id: "left", x: 185, y: 430, w: 110, h: 120, level: 68 },
+    { id: "right", x: LOGICAL_W - 185, y: 430, w: 110, h: 120, level: 68 },
+  ];
+
+  const gauge = {
+    x: LOGICAL_W / 2,
+    y: 445,
+    radius: 52,
+    pressure: 0.65, // 0..1
+  };
+
+  const clepsydraMachines = [
+    { x: 315, y: 505, gearAngle: 0 },
+    { x: LOGICAL_W - 315, y: 505, gearAngle: 0 },
+  ];
+
   // Game state
   const state = {
     running: false,
@@ -94,20 +138,13 @@
     level: 1,
     ink: 100,
     maxInk: 100,
-    basinLevel: 65, // 0 to 100
     spawnTimer: 0,
     elapsed: 0,
+    pipePulse: 0,
     strokes: [],
     activeStroke: null,
     drops: [],
     particles: [],
-  };
-
-  const basin = {
-    x: LOGICAL_W / 2,
-    y: LOGICAL_H - 64,
-    width: 170,
-    height: 46,
   };
 
   function resetGame() {
@@ -118,13 +155,15 @@
     state.combo = 1;
     state.level = 1;
     state.ink = 100;
-    state.basinLevel = 65;
     state.spawnTimer = 0.6;
     state.elapsed = 0;
     state.strokes = [];
     state.activeStroke = null;
     state.drops = [];
     state.particles = [];
+    vessels[0].level = 68;
+    vessels[1].level = 68;
+    gauge.pressure = 0.68;
     pauseBtn.textContent = "Pause";
     updateHUD();
   }
@@ -164,18 +203,14 @@
       vy: speedY,
       radius: isAsh ? 11 : 10,
       type: isAsh ? "ash" : "gold",
-      bounced: false,
     });
   }
 
-  // Pointer helpers
   function getCanvasPos(e) {
     const rect = canvas.getBoundingClientRect();
-    const scaleX = LOGICAL_W / rect.width;
-    const scaleY = LOGICAL_H / rect.height;
     return {
-      x: (e.clientX - rect.left) * scaleX,
-      y: (e.clientY - rect.top) * scaleY,
+      x: ((e.clientX - rect.left) * LOGICAL_W) / rect.width,
+      y: ((e.clientY - rect.top) * LOGICAL_H) / rect.height,
     };
   }
 
@@ -194,9 +229,7 @@
     const pos = getCanvasPos(e);
     const pts = state.activeStroke.points;
     const last = pts[pts.length - 1];
-    const dx = pos.x - last.x;
-    const dy = pos.y - last.y;
-    const dist = Math.hypot(dx, dy);
+    const dist = Math.hypot(pos.x - last.x, pos.y - last.y);
     if (dist < 4) return;
 
     const inkCost = dist * 0.09;
@@ -221,7 +254,6 @@
   canvas.addEventListener("pointermove", moveStroke);
   window.addEventListener("pointerup", endStroke);
 
-  // Segment-circle collision for ink strokes
   function collideDropWithStroke(drop, stroke) {
     const pts = stroke.points;
     for (let i = 0; i < pts.length - 1; i++) {
@@ -239,7 +271,6 @@
       const dist = Math.hypot(drop.x - cx, drop.y - cy);
 
       if (dist <= drop.radius + 4) {
-        // Reflect velocity along segment normal
         const len = Math.sqrt(lenSq);
         let nx = -aby / len;
         let ny = abx / len;
@@ -252,7 +283,6 @@
         drop.vy = (drop.vy - 2 * dot * ny) * 0.88;
         drop.x = cx + nx * (drop.radius + 5);
         drop.y = cy + ny * (drop.radius + 5);
-        drop.bounced = true;
         return true;
       }
     }
@@ -264,10 +294,22 @@
 
     state.elapsed += dt;
     state.level = 1 + Math.floor(state.elapsed / 20);
+    state.pipePulse = (state.pipePulse + dt * 45) % 40;
 
-    // Passive ink regeneration & basin drain
+    // Passive ink regen & vessel drain
     state.ink = Math.min(state.maxInk, state.ink + dt * 11);
-    state.basinLevel -= dt * (2.6 + state.level * 0.35);
+    const drain = dt * (2.2 + state.level * 0.3);
+    vessels[0].level -= drain;
+    vessels[1].level -= drain;
+
+    // Central pressure gauge reflects average vessel pressure
+    const avgLevel = (vessels[0].level + vessels[1].level) / 200;
+    gauge.pressure += (Math.max(0, Math.min(1, avgLevel)) - gauge.pressure) * dt * 4;
+
+    // Rotate clepsydra machine gears based on pressure
+    const gearSpeed = 0.6 + gauge.pressure * 2.2;
+    clepsydraMachines[0].gearAngle += dt * gearSpeed;
+    clepsydraMachines[1].gearAngle -= dt * gearSpeed;
 
     // Spawn drops
     state.spawnTimer -= dt;
@@ -279,28 +321,25 @@
     // Age strokes
     for (let i = state.strokes.length - 1; i >= 0; i--) {
       state.strokes[i].life -= dt;
-      if (state.strokes[i].life <= 0) {
-        state.strokes.splice(i, 1);
-      }
+      if (state.strokes[i].life <= 0) state.strokes.splice(i, 1);
     }
 
     // Update drops
     for (let i = state.drops.length - 1; i >= 0; i--) {
       const d = state.drops[i];
-      d.vy += 120 * dt; // gentle gravity
+      d.vy += 120 * dt;
       d.x += d.vx * dt;
       d.y += d.vy * dt;
 
-      // Wall bounce
-      if (d.x < d.radius) {
-        d.x = d.radius;
+      if (d.x < d.radius + 26) {
+        d.x = d.radius + 26;
         d.vx = Math.abs(d.vx) * 0.8;
-      } else if (d.x > LOGICAL_W - d.radius) {
-        d.x = LOGICAL_W - d.radius;
+      } else if (d.x > LOGICAL_W - d.radius - 26) {
+        d.x = LOGICAL_W - d.radius - 26;
         d.vx = -Math.abs(d.vx) * 0.8;
       }
 
-      // Collide with strokes
+      // Stroke collision
       for (const s of state.strokes) {
         if (collideDropWithStroke(d, s)) {
           if (d.type === "ash") {
@@ -317,32 +356,37 @@
       }
       if (d.removed) continue;
 
-      // Check basin catch
-      const inBasinX = Math.abs(d.x - basin.x) <= basin.width * 0.52;
-      const inBasinY = d.y >= basin.y - 10 && d.y <= basin.y + basin.height;
-      if (inBasinX && inBasinY) {
-        if (d.type === "gold") {
-          state.basinLevel = Math.min(100, state.basinLevel + 9);
-          state.ink = Math.min(state.maxInk, state.ink + 8);
-          state.score += 25 * state.combo;
-          state.combo = Math.min(8, state.combo + 1);
-          spawnParticles(d.x, d.y, "#c28b22", 14);
-          playTone(660, 0.15, "sine", 0.06);
-        } else {
-          state.basinLevel -= 14;
-          state.combo = 1;
-          spawnParticles(d.x, d.y, "#9e2a2b", 16);
-          playTone(130, 0.2, "sawtooth", 0.06);
+      // Check vessel catch
+      let caught = false;
+      for (const v of vessels) {
+        if (
+          d.x >= v.x - v.w / 2 &&
+          d.x <= v.x + v.w / 2 &&
+          d.y >= v.y - 8 &&
+          d.y <= v.y + v.h
+        ) {
+          if (d.type === "gold") {
+            v.level = Math.min(100, v.level + 12);
+            state.ink = Math.min(state.maxInk, state.ink + 8);
+            state.score += 25 * state.combo;
+            state.combo = Math.min(8, state.combo + 1);
+            spawnParticles(d.x, d.y, "#2e7d9b", 14);
+            playTone(660, 0.15, "sine", 0.06);
+          } else {
+            v.level -= 16;
+            state.combo = 1;
+            spawnParticles(d.x, d.y, "#9e2a2b", 16);
+            playTone(130, 0.2, "sawtooth", 0.06);
+          }
+          state.drops.splice(i, 1);
+          caught = true;
+          break;
         }
-        state.drops.splice(i, 1);
-        continue;
       }
+      if (caught) continue;
 
-      // Missed bottom
       if (d.y > LOGICAL_H + 20) {
-        if (d.type === "gold") {
-          state.combo = 1;
-        }
+        if (d.type === "gold") state.combo = 1;
         state.drops.splice(i, 1);
       }
     }
@@ -357,18 +401,170 @@
       if (p.life <= 0) state.particles.splice(i, 1);
     }
 
-    // Check game over
-    if (state.basinLevel <= 0) {
-      state.basinLevel = 0;
+    // Game over if either vessel runs dry
+    if (vessels[0].level <= 0 || vessels[1].level <= 0) {
+      vessels[0].level = Math.max(0, vessels[0].level);
+      vessels[1].level = Math.max(0, vessels[1].level);
       state.running = false;
       state.gameOver = true;
-      overlayTitle.textContent = "The Clepsydra Ran Dry";
+      overlayTitle.textContent = "Laboratory Pressure Lost";
       overlayDesc.innerHTML = `Final Score: <strong>${Math.floor(state.score)}</strong> &bull; Reached Cycle <strong>${state.level}</strong>`;
       startBtn.textContent = "Begin New Cycle";
       overlay.classList.remove("hidden");
     }
 
     updateHUD();
+  }
+
+  function drawWaterPipes() {
+    ctx.save();
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+
+    // Outer pipe casing
+    ctx.strokeStyle = "#3a2c1e";
+    ctx.lineWidth = 14;
+    ctx.beginPath();
+    ctx.moveTo(vessels[0].x + 55, 505);
+    ctx.lineTo(gauge.x - gauge.radius, 505);
+    ctx.lineTo(gauge.x, 505);
+    ctx.lineTo(gauge.x, gauge.y + gauge.radius - 4);
+    ctx.moveTo(vessels[1].x - 55, 505);
+    ctx.lineTo(gauge.x + gauge.radius, 505);
+    ctx.lineTo(gauge.x, 505);
+    ctx.stroke();
+
+    // Inner water channel
+    ctx.strokeStyle = "rgba(62, 138, 168, 0.72)";
+    ctx.lineWidth = 7;
+    ctx.setLineDash([12, 10]);
+    ctx.lineDashOffset = -state.pipePulse;
+    ctx.stroke();
+    ctx.restore();
+  }
+
+  function drawWaterVessel(v) {
+    const left = v.x - v.w / 2;
+    const top = v.y;
+    ctx.save();
+
+    // Vessel glass body
+    ctx.fillStyle = "rgba(255, 250, 236, 0.45)";
+    ctx.fillRect(left, top, v.w, v.h);
+
+    // Water fill
+    const ratio = Math.max(0, Math.min(1, v.level / 100));
+    const fillH = (v.h - 10) * ratio;
+    const waterGrad = ctx.createLinearGradient(0, top + v.h - fillH, 0, top + v.h);
+    waterGrad.addColorStop(0, "rgba(74, 158, 188, 0.82)");
+    waterGrad.addColorStop(1, "rgba(38, 96, 124, 0.9)");
+    ctx.fillStyle = waterGrad;
+    ctx.fillRect(left + 4, top + v.h - fillH - 3, v.w - 8, fillH);
+
+    // Ink-drawn vessel outline
+    ctx.strokeStyle = "#231c15";
+    ctx.lineWidth = 3.5;
+    ctx.strokeRect(left, top, v.w, v.h);
+
+    // Measurement ticks
+    ctx.strokeStyle = "rgba(35, 28, 21, 0.45)";
+    ctx.lineWidth = 1.5;
+    for (let i = 1; i <= 4; i++) {
+      const ty = top + (v.h / 5) * i;
+      ctx.beginPath();
+      ctx.moveTo(left + 4, ty);
+      ctx.lineTo(left + 16, ty);
+      ctx.stroke();
+    }
+
+    ctx.fillStyle = "#2c2218";
+    ctx.font = "bold 12px Georgia, serif";
+    ctx.textAlign = "center";
+    ctx.fillText(`${Math.ceil(v.level)}%`, v.x, top + v.h + 18);
+    ctx.restore();
+  }
+
+  function drawClepsydraMachine(m) {
+    ctx.save();
+    ctx.translate(m.x, m.y);
+    ctx.rotate(m.gearAngle);
+
+    // Gear teeth
+    ctx.fillStyle = "#8a6838";
+    ctx.strokeStyle = "#231c15";
+    ctx.lineWidth = 2;
+    const teeth = 8;
+    for (let i = 0; i < teeth; i++) {
+      ctx.save();
+      ctx.rotate((Math.PI * 2 * i) / teeth);
+      ctx.fillRect(-4, -24, 8, 10);
+      ctx.strokeRect(-4, -24, 8, 10);
+      ctx.restore();
+    }
+
+    // Gear hub
+    ctx.beginPath();
+    ctx.arc(0, 0, 16, 0, Math.PI * 2);
+    ctx.fillStyle = "#cfa76b";
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.arc(0, 0, 5, 0, Math.PI * 2);
+    ctx.fillStyle = "#231c15";
+    ctx.fill();
+    ctx.restore();
+  }
+
+  function drawPressureGauge() {
+    const { x, y, radius, pressure } = gauge;
+    ctx.save();
+
+    // Outer brass/ink bezel
+    ctx.beginPath();
+    ctx.arc(x, y, radius, 0, Math.PI * 2);
+    ctx.fillStyle = "#f4e7c6";
+    ctx.fill();
+    ctx.lineWidth = 5;
+    ctx.strokeStyle = "#3a2c1e";
+    ctx.stroke();
+
+    // Tick marks
+    for (let i = 0; i <= 10; i++) {
+      const ang = Math.PI * 0.75 + (Math.PI * 1.5 * i) / 10;
+      const inner = radius - 12;
+      const outer = radius - 5;
+      ctx.beginPath();
+      ctx.moveTo(x + Math.cos(ang) * inner, y + Math.sin(ang) * inner);
+      ctx.lineTo(x + Math.cos(ang) * outer, y + Math.sin(ang) * outer);
+      ctx.lineWidth = i % 5 === 0 ? 2.5 : 1.2;
+      ctx.strokeStyle = i <= 2 ? "#9e2a2b" : "#231c15";
+      ctx.stroke();
+    }
+
+    // Needle
+    const needleAngle = Math.PI * 0.75 + Math.PI * 1.5 * pressure;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(
+      x + Math.cos(needleAngle) * (radius - 14),
+      y + Math.sin(needleAngle) * (radius - 14)
+    );
+    ctx.strokeStyle = "#9e2a2b";
+    ctx.lineWidth = 3;
+    ctx.stroke();
+
+    // Center cap
+    ctx.beginPath();
+    ctx.arc(x, y, 6, 0, Math.PI * 2);
+    ctx.fillStyle = "#231c15";
+    ctx.fill();
+
+    ctx.fillStyle = "#3a2c1e";
+    ctx.font = "bold 11px Georgia, serif";
+    ctx.textAlign = "center";
+    ctx.fillText("PRESSURE", x, y + 26);
+    ctx.restore();
   }
 
   function drawStroke(stroke) {
@@ -390,53 +586,17 @@
     ctx.restore();
   }
 
-  function drawClepsydraBasin() {
-    const { x, y, width, height } = basin;
-    const left = x - width / 2;
-
-    ctx.save();
-    // Basin shadow
-    ctx.fillStyle = "rgba(45, 32, 18, 0.14)";
-    ctx.beginPath();
-    ctx.ellipse(x, y + height + 6, width * 0.48, 8, 0, 0, Math.PI * 2);
-    ctx.fill();
-
-    // Liquid fill inside basin
-    const fillRatio = Math.max(0, Math.min(1, state.basinLevel / 100));
-    const fillH = height * 0.78 * fillRatio;
-    ctx.fillStyle = "rgba(194, 139, 34, 0.72)";
-    ctx.fillRect(left + 10, y + height - fillH - 4, width - 20, fillH);
-
-    // Vessel outline (ink-stroke style)
-    ctx.strokeStyle = "#231c15";
-    ctx.lineWidth = 4;
-    ctx.beginPath();
-    ctx.moveTo(left, y);
-    ctx.lineTo(left + 14, y + height);
-    ctx.lineTo(left + width - 14, y + height);
-    ctx.lineTo(left + width, y);
-    ctx.stroke();
-
-    // Rim markings
-    ctx.fillStyle = "#3a2d20";
-    ctx.font = "12px Georgia, serif";
-    ctx.textAlign = "center";
-    ctx.fillText(`Clepsydra: ${Math.ceil(state.basinLevel)}%`, x, y + height + 22);
-    ctx.restore();
-  }
-
   function render() {
-    // 1. Parchment background
     ctx.drawImage(parchmentCanvas, 0, 0);
 
-    // 2. Clepsydra basin
-    drawClepsydraBasin();
+    drawWaterPipes();
+    for (const m of clepsydraMachines) drawClepsydraMachine(m);
+    for (const v of vessels) drawWaterVessel(v);
+    drawPressureGauge();
 
-    // 3. Ink strokes
     for (const s of state.strokes) drawStroke(s);
     if (state.activeStroke) drawStroke(state.activeStroke);
 
-    // 4. Drops
     for (const d of state.drops) {
       ctx.save();
       ctx.beginPath();
@@ -454,7 +614,6 @@
       ctx.restore();
     }
 
-    // 5. Particles
     for (const p of state.particles) {
       ctx.save();
       ctx.globalAlpha = Math.max(0, p.life / p.maxLife);
@@ -491,7 +650,6 @@
     muteBtn.textContent = muted ? "Sound: Off" : "Sound: On";
   });
 
-  // Initial render
   render();
   requestAnimationFrame(loop);
 })();
