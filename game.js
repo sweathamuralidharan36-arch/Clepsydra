@@ -598,19 +598,19 @@
       if (p.life <= 0) state.particles.splice(i, 1);
     }
 
-    // Level 1 / Tutorial completion: match target water level without reaching critical pressure
+    // Cycle completion: match target water level(s) without reaching critical pressure
     const targetMet = state.isTutorial
       ? vessels[0].level >= vessels[0].targetLevel
-      : state.level === 1 &&
-        vessels[0].level >= vessels[0].targetLevel &&
+      : vessels[0].level >= vessels[0].targetLevel &&
         vessels[1].level >= vessels[1].targetLevel;
 
     if (targetMet && gauge.pressure < 0.78) {
       state.running = false;
       playTone(784, 0.22, "sine", 0.07);
-      overlayTitle.textContent = state.isTutorial ? "Tutorial Complete!" : "Cycle 1 Complete!";
-      overlayDesc.innerHTML = `Target water level matched safely! Score: <strong>${Math.floor(state.score)}</strong>`;
-      selectedStartLevel = state.isTutorial ? 1 : 2;
+      const completedLabel = state.isTutorial ? "Tutorial" : `Cycle ${state.level}`;
+      overlayTitle.textContent = `${completedLabel} Complete!`;
+      overlayDesc.innerHTML = `Both target water levels matched safely! Score: <strong>${Math.floor(state.score)}</strong>`;
+      selectedStartLevel = state.isTutorial ? 1 : Math.min(3, state.level + 1);
       levelSelectBtn.textContent = `Level: Cycle ${selectedStartLevel}`;
       startBtn.textContent = `Start Cycle ${selectedStartLevel}`;
       overlay.classList.remove("hidden");
