@@ -3,6 +3,9 @@
   const ctx = canvas.getContext("2d");
 
   const scoreEl = document.getElementById("score");
+  const timeLeftEl = document.getElementById("time-left");
+  const waterLevelsEl = document.getElementById("water-levels");
+  const pressureStatusEl = document.getElementById("pressure-status");
   const comboEl = document.getElementById("combo");
   const levelEl = document.getElementById("level");
   const inkFillEl = document.getElementById("ink-fill");
@@ -144,6 +147,7 @@
     maxInk: 100,
     spawnTimer: 0,
     elapsed: 0,
+    timeLeft: 90,
     pipePulse: 0,
     strokes: [],
     activeStroke: null,
@@ -166,6 +170,7 @@
     state.ink = 100;
     state.spawnTimer = 0.6;
     state.elapsed = state.isTutorial ? 0 : (selectedStartLevel - 1) * 20;
+    state.timeLeft = state.isTutorial ? 120 : 90;
     state.strokes = [];
     state.activeStroke = null;
     state.drops = [];
@@ -187,6 +192,22 @@
 
   function updateHUD() {
     scoreEl.textContent = Math.floor(state.score);
+    timeLeftEl.textContent = `${Math.ceil(state.timeLeft)}s`;
+    waterLevelsEl.textContent = state.isTutorial
+      ? `${Math.ceil(vessels[0].level)}%`
+      : `${Math.ceil(vessels[0].level)}% | ${Math.ceil(vessels[1].level)}%`;
+
+    if (gauge.pressure >= 0.78) {
+      pressureStatusEl.textContent = "Critical";
+      pressureStatusEl.style.color = "#9e2a2b";
+    } else if (gauge.pressure >= 0.58) {
+      pressureStatusEl.textContent = "High";
+      pressureStatusEl.style.color = "#b2760a";
+    } else {
+      pressureStatusEl.textContent = "Safe";
+      pressureStatusEl.style.color = "#2e7d32";
+    }
+
     comboEl.textContent = `x${state.combo}`;
     levelEl.textContent = state.isTutorial ? "Tutorial" : state.level;
     inkFillEl.style.width = `${Math.max(0, Math.min(100, (state.ink / state.maxInk) * 100))}%`;
@@ -391,6 +412,7 @@
     if (!state.running || state.paused) return;
 
     state.elapsed += dt;
+    state.timeLeft = Math.max(0, state.timeLeft - dt);
     state.level = 1 + Math.floor(state.elapsed / 20);
     state.pipePulse = (state.pipePulse + dt * (45 + state.level * 18)) % 40;
 
@@ -620,14 +642,18 @@
       overlay.classList.remove("hidden");
     }
 
-    // Game over if either vessel runs dry or central pressure ruptures
-    if (vessels[0].level <= 0 || vessels[1].level <= 0 || gauge.pressure >= 0.98) {
+    // Game over if either vessel runs dry, central pressure ruptures, or time runs out
+    if (vessels[0].level <= 0 || vessels[1].level <= 0 || gauge.pressure >= 0.98 || state.timeLeft <= 0) {
       vessels[0].level = Math.max(0, vessels[0].level);
       vessels[1].level = Math.max(0, vessels[1].level);
       state.running = false;
       state.gameOver = true;
       overlayTitle.textContent =
-        gauge.pressure >= 0.98 ? "Central Gauge Overpressure!" : "Laboratory Pressure Lost";
+        state.timeLeft <= 0
+          ? "Time Expired!"
+          : gauge.pressure >= 0.98
+          ? "Central Gauge Overpressure!"
+          : "Laboratory Pressure Lost";
       overlayDesc.innerHTML = `Final Score: <strong>${Math.floor(state.score)}</strong> &bull; Reached Cycle <strong>${state.level}</strong>`;
       startBtn.textContent = "Begin New Cycle";
       overlay.classList.remove("hidden");
