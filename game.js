@@ -511,6 +511,15 @@
         d.vx = -Math.abs(d.vx) * 0.8;
       }
 
+      // Split-lane central divider in Cycle 2+
+      if (!state.isTutorial && state.level >= 2 && d.y >= 70 && d.y <= 370) {
+        const midX = LOGICAL_W / 2;
+        if (Math.abs(d.x - midX) < d.radius + 5) {
+          d.x = d.x < midX ? midX - d.radius - 5 : midX + d.radius + 5;
+          d.vx = -d.vx * 0.85;
+        }
+      }
+
       // Stroke collision
       for (const s of state.strokes) {
         if (collideCircleWithStroke(d, s)) {
@@ -967,6 +976,19 @@
     for (const m of activeMachines) drawClepsydraMachine(m);
     for (const v of activeVessels) drawWaterVessel(v);
     drawPressureGauge();
+
+    // Split-lane divider for Cycle 2+ (challenging parchment studio)
+    if (!state.isTutorial && state.level >= 2) {
+      ctx.save();
+      ctx.strokeStyle = "#3a2c1e";
+      ctx.lineWidth = 6;
+      ctx.setLineDash([14, 8]);
+      ctx.beginPath();
+      ctx.moveTo(LOGICAL_W / 2, 70);
+      ctx.lineTo(LOGICAL_W / 2, 370);
+      ctx.stroke();
+      ctx.restore();
+    }
 
     if (state.isTutorial) {
       ctx.save();
