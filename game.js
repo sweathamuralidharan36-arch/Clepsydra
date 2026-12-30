@@ -347,7 +347,7 @@
     }
   });
 
-  function collideDropWithStroke(drop, stroke) {
+  function collideCircleWithStroke(circle, stroke, bounceScale = 0.88) {
     const pts = stroke.points;
     for (let i = 0; i < pts.length - 1; i++) {
       const a = pts[i];
@@ -357,25 +357,25 @@
       const lenSq = abx * abx + aby * aby;
       if (lenSq === 0) continue;
 
-      let t = ((drop.x - a.x) * abx + (drop.y - a.y) * aby) / lenSq;
+      let t = ((circle.x - a.x) * abx + (circle.y - a.y) * aby) / lenSq;
       t = Math.max(0, Math.min(1, t));
       const cx = a.x + t * abx;
       const cy = a.y + t * aby;
-      const dist = Math.hypot(drop.x - cx, drop.y - cy);
+      const dist = Math.hypot(circle.x - cx, circle.y - cy);
 
-      if (dist <= drop.radius + 4) {
+      if (dist <= circle.radius + 4) {
         const len = Math.sqrt(lenSq);
         let nx = -aby / len;
         let ny = abx / len;
-        if (drop.vx * nx + drop.vy * ny > 0) {
+        if (circle.vx * nx + circle.vy * ny > 0) {
           nx = -nx;
           ny = -ny;
         }
-        const dot = drop.vx * nx + drop.vy * ny;
-        drop.vx = (drop.vx - 2 * dot * nx) * 0.88;
-        drop.vy = (drop.vy - 2 * dot * ny) * 0.88;
-        drop.x = cx + nx * (drop.radius + 5);
-        drop.y = cy + ny * (drop.radius + 5);
+        const dot = circle.vx * nx + circle.vy * ny;
+        circle.vx = (circle.vx - 2 * dot * nx) * bounceScale;
+        circle.vy = (circle.vy - 2 * dot * ny) * bounceScale;
+        circle.x = cx + nx * (circle.radius + 5);
+        circle.y = cy + ny * (circle.radius + 5);
         return true;
       }
     }
@@ -473,7 +473,16 @@
       sp.radius = Math.min(sp.maxRadius, sp.radius + dt * 2.2);
       sp.life -= dt;
       if (sp.x < 40 || sp.x > LOGICAL_W - 40) sp.vx *= -1;
-      if (sp.y < 90 || sp.y > 360) sp.vy *= -1;
+      if (sp.y < 90 || sp.y > 380) sp.vy *= -1;
+
+      // Ink spills bounce off player-drawn ink strokes (obstacles)
+      for (const s of state.strokes) {
+        if (collideCircleWithStroke(sp, s, 0.95)) {
+          playTone(150, 0.06, "sine", 0.03);
+          break;
+        }
+      }
+
       if (sp.life <= 0) state.inkSpills.splice(i, 1);
     }
 
@@ -500,7 +509,7 @@
 
       // Stroke collision
       for (const s of state.strokes) {
-        if (collideDropWithStroke(d, s)) {
+        if (collideCircleWithStroke(d, s)) {
           if (d.type === "ash") {
             spawnParticles(d.x, d.y, "#9e2a2b", 12);
             playTone(220, 0.12, "triangle", 0.05);
