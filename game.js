@@ -149,6 +149,8 @@
     drops: [],
     siphonDrops: [],
     siphonTimer: 0,
+    inkSpills: [],
+    spillTimer: 5,
     particles: [],
   };
 
@@ -167,6 +169,8 @@
     state.drops = [];
     state.siphonDrops = [];
     state.siphonTimer = 0;
+    state.inkSpills = [];
+    state.spillTimer = 4.5;
     state.particles = [];
     vessels[0].level = 45;
     vessels[1].level = 45;
@@ -446,6 +450,33 @@
       state.spawnTimer = Math.max(0.38, 1.25 - state.level * 0.08);
     }
 
+    // Spawn & update moving ink spills that block paths
+    state.spillTimer -= dt;
+    if (state.spillTimer <= 0 && state.inkSpills.length < 2 + state.level) {
+      state.spillTimer = Math.max(4, 9 - state.level * 0.7);
+      const fromLeft = Math.random() < 0.5;
+      state.inkSpills.push({
+        x: fromLeft ? 50 : LOGICAL_W - 50,
+        y: 120 + Math.random() * 210,
+        vx: (fromLeft ? 1 : -1) * (22 + Math.random() * 18 + state.level * 3),
+        vy: (Math.random() - 0.5) * 14,
+        radius: 22,
+        maxRadius: 34 + Math.min(14, state.level * 2),
+        life: 14,
+      });
+    }
+
+    for (let i = state.inkSpills.length - 1; i >= 0; i--) {
+      const sp = state.inkSpills[i];
+      sp.x += sp.vx * dt;
+      sp.y += sp.vy * dt;
+      sp.radius = Math.min(sp.maxRadius, sp.radius + dt * 2.2);
+      sp.life -= dt;
+      if (sp.x < 40 || sp.x > LOGICAL_W - 40) sp.vx *= -1;
+      if (sp.y < 90 || sp.y > 360) sp.vy *= -1;
+      if (sp.life <= 0) state.inkSpills.splice(i, 1);
+    }
+
     // Age strokes
     for (let i = state.strokes.length - 1; i >= 0; i--) {
       state.strokes[i].life -= dt;
@@ -483,6 +514,22 @@
         }
       }
       if (d.removed) continue;
+
+      // Collide with moving ink spills (absorbs Golden Drops)
+      if (d.type === "gold") {
+        let absorbed = false;
+        for (const sp of state.inkSpills) {
+          if (Math.hypot(d.x - sp.x, d.y - sp.y) <= sp.radius + d.radius) {
+            spawnParticles(d.x, d.y, "#1e1a16", 10);
+            playTone(190, 0.1, "triangle", 0.04);
+            state.combo = 1;
+            state.drops.splice(i, 1);
+            absorbed = true;
+            break;
+          }
+        }
+        if (absorbed) continue;
+      }
 
       // Check vessel catch
       let caught = false;
@@ -890,6 +937,20 @@
 
     for (const s of state.strokes) drawStroke(s);
     if (state.activeStroke) drawStroke(state.activeStroke);
+
+    // Moving ink spills
+    for (const sp of state.inkSpills) {
+      ctx.save();
+      const alpha = Math.min(0.85, sp.life / 2);
+      ctx.fillStyle = `rgba(22, 18, 14, ${alpha})`;
+      ctx.beginPath();
+      ctx.arc(sp.x, sp.y, sp.radius, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = `rgba(60, 45, 30, ${alpha * 0.6})`;
+      ctx.lineWidth = 2;
+      ctx.stroke();
+      ctx.restore();
+    }
 
     // Siphon droplets dripping into vessels
     for (const sd of state.siphonDrops) {
