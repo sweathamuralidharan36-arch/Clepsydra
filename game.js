@@ -531,20 +531,35 @@
     ctx.lineWidth = 14;
     ctx.beginPath();
     ctx.moveTo(vessels[0].x + 55, 505);
-    ctx.lineTo(gauge.x - gauge.radius, 505);
     ctx.lineTo(gauge.x, 505);
     ctx.lineTo(gauge.x, gauge.y + gauge.radius - 4);
     ctx.moveTo(vessels[1].x - 55, 505);
-    ctx.lineTo(gauge.x + gauge.radius, 505);
     ctx.lineTo(gauge.x, 505);
     ctx.stroke();
 
-    // Inner water channel
-    ctx.strokeStyle = "rgba(62, 138, 168, 0.72)";
-    ctx.lineWidth = 7;
-    ctx.setLineDash([12, 10]);
-    ctx.lineDashOffset = -state.pipePulse;
-    ctx.stroke();
+    // Inner water channel (left side flows only when left gate is open)
+    if (clepsydraMachines[0].gateOpen) {
+      ctx.strokeStyle = "rgba(62, 138, 168, 0.72)";
+      ctx.lineWidth = 7;
+      ctx.setLineDash([12, 10]);
+      ctx.lineDashOffset = -state.pipePulse;
+      ctx.beginPath();
+      ctx.moveTo(vessels[0].x + 55, 505);
+      ctx.lineTo(gauge.x, 505);
+      ctx.stroke();
+    }
+
+    // Inner water channel (right side flows only when right gate is open)
+    if (clepsydraMachines[1].gateOpen) {
+      ctx.strokeStyle = "rgba(62, 138, 168, 0.72)";
+      ctx.lineWidth = 7;
+      ctx.setLineDash([12, 10]);
+      ctx.lineDashOffset = state.pipePulse;
+      ctx.beginPath();
+      ctx.moveTo(vessels[1].x - 55, 505);
+      ctx.lineTo(gauge.x, 505);
+      ctx.stroke();
+    }
     ctx.restore();
 
     // Siphon tubes arching from clepsydra machines into the top of each vessel
