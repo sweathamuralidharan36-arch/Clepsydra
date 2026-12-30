@@ -14,6 +14,7 @@
   const overlayDesc = document.getElementById("overlay-desc");
   const startBtn = document.getElementById("start-btn");
   const levelSelectBtn = document.getElementById("level-select-btn");
+  const menuBtn = document.getElementById("menu-btn");
   const pauseBtn = document.getElementById("pause-btn");
   const restartBtn = document.getElementById("restart-btn");
   const muteBtn = document.getElementById("mute-btn");
@@ -634,11 +635,12 @@
       state.running = false;
       playTone(784, 0.22, "sine", 0.07);
       const completedLabel = state.isTutorial ? "Tutorial" : `Cycle ${state.level}`;
-      overlayTitle.textContent = `${completedLabel} Complete!`;
-      overlayDesc.innerHTML = `Both target water levels matched safely! Score: <strong>${Math.floor(state.score)}</strong>`;
+      overlayTitle.textContent = `Victory — ${completedLabel} Complete!`;
+      overlayDesc.innerHTML = `Both target water levels matched safely without overpressure!<br>Final Score: <strong>${Math.floor(state.score)}</strong>`;
       selectedStartLevel = state.isTutorial ? 1 : Math.min(3, state.level + 1);
       levelSelectBtn.textContent = `Level: Cycle ${selectedStartLevel}`;
       startBtn.textContent = `Start Cycle ${selectedStartLevel}`;
+      menuBtn.classList.remove("hidden");
       overlay.classList.remove("hidden");
     }
 
@@ -650,12 +652,19 @@
       state.gameOver = true;
       overlayTitle.textContent =
         state.timeLeft <= 0
-          ? "Time Expired!"
+          ? "Failure — Time Expired!"
           : gauge.pressure >= 0.98
-          ? "Central Gauge Overpressure!"
-          : "Laboratory Pressure Lost";
-      overlayDesc.innerHTML = `Final Score: <strong>${Math.floor(state.score)}</strong> &bull; Reached Cycle <strong>${state.level}</strong>`;
-      startBtn.textContent = "Begin New Cycle";
+          ? "Failure — Central Gauge Overpressure!"
+          : "Failure — Vessel Ran Dry!";
+      overlayDesc.innerHTML =
+        (state.timeLeft <= 0
+          ? "The cycle timer ran out before both vessels were stabilized."
+          : gauge.pressure >= 0.98
+          ? "Poorly managed flow or mistimed gates caused a pressure rupture."
+          : "A target water vessel drained completely.") +
+        `<br>Final Score: <strong>${Math.floor(state.score)}</strong> &bull; Reached Cycle <strong>${state.level}</strong>`;
+      startBtn.textContent = "Restart Level";
+      menuBtn.classList.remove("hidden");
       overlay.classList.remove("hidden");
     }
 
@@ -1109,7 +1118,19 @@
 
   startBtn.addEventListener("click", () => {
     overlay.classList.add("hidden");
+    menuBtn.classList.add("hidden");
     resetGame();
+  });
+
+  menuBtn.addEventListener("click", () => {
+    state.running = false;
+    state.paused = false;
+    overlayTitle.textContent = "Ink-Stroke Clepsydra";
+    overlayDesc.innerHTML =
+      "Draw calligraphic ink strokes on the scroll parchment laboratory to guide <strong>Golden Drops</strong> into the two water vessels and deflect <strong>Ash Embers</strong> away.";
+    startBtn.textContent = "Start Game";
+    menuBtn.classList.add("hidden");
+    overlay.classList.remove("hidden");
   });
 
   pauseBtn.addEventListener("click", () => {
