@@ -131,11 +131,12 @@
   ];
 
   // Game state
-  let selectedStartLevel = 1;
+  let selectedStartLevel = 0; // 0 = Tutorial, 1..3 = Cycle 1..3
   const state = {
     running: false,
     paused: false,
     gameOver: false,
+    isTutorial: true,
     score: 0,
     combo: 1,
     level: 1,
@@ -158,12 +159,13 @@
     state.running = true;
     state.paused = false;
     state.gameOver = false;
+    state.isTutorial = selectedStartLevel === 0;
     state.score = 0;
     state.combo = 1;
-    state.level = selectedStartLevel;
+    state.level = state.isTutorial ? 1 : selectedStartLevel;
     state.ink = 100;
     state.spawnTimer = 0.6;
-    state.elapsed = (selectedStartLevel - 1) * 20;
+    state.elapsed = state.isTutorial ? 0 : (selectedStartLevel - 1) * 20;
     state.strokes = [];
     state.activeStroke = null;
     state.drops = [];
@@ -186,7 +188,7 @@
   function updateHUD() {
     scoreEl.textContent = Math.floor(state.score);
     comboEl.textContent = `x${state.combo}`;
-    levelEl.textContent = state.level;
+    levelEl.textContent = state.isTutorial ? "Tutorial" : state.level;
     inkFillEl.style.width = `${Math.max(0, Math.min(100, (state.ink / state.maxInk) * 100))}%`;
   }
 
@@ -391,9 +393,9 @@
 
     // Passive ink regen & vessel drain (closed gates hold water in)
     state.ink = Math.min(state.maxInk, state.ink + dt * 11);
-    const drain = dt * (2.2 + state.level * 0.3);
+    const drain = dt * (state.isTutorial ? 1.1 : 2.2 + state.level * 0.3);
     if (clepsydraMachines[0].gateOpen) vessels[0].level -= drain;
-    if (clepsydraMachines[1].gateOpen) vessels[1].level -= drain;
+    if (!state.isTutorial && clepsydraMachines[1].gateOpen) vessels[1].level -= drain;
 
     // Central pressure gauge increases when water flow is poorly managed:
     // - misaligned clepsydra machines
@@ -450,20 +452,22 @@
       state.spawnTimer = Math.max(0.38, 1.25 - state.level * 0.08);
     }
 
-    // Spawn & update moving ink spills that block paths
-    state.spillTimer -= dt;
-    if (state.spillTimer <= 0 && state.inkSpills.length < 2 + state.level) {
-      state.spillTimer = Math.max(4, 9 - state.level * 0.7);
-      const fromLeft = Math.random() < 0.5;
-      state.inkSpills.push({
-        x: fromLeft ? 50 : LOGICAL_W - 50,
-        y: 120 + Math.random() * 210,
-        vx: (fromLeft ? 1 : -1) * (22 + Math.random() * 18 + state.level * 3),
-        vy: (Math.random() - 0.5) * 14,
-        radius: 22,
-        maxRadius: 34 + Math.min(14, state.level * 2),
-        life: 14,
-      });
+    // Spawn & update moving ink spills that block paths (disabled in Tutorial)
+    if (!state.isTutorial) {
+      state.spillTimer -= dt;
+      if (state.spillTimer <= 0 && state.inkSpills.length < 2 + state.level) {
+        state.spillTimer = Math.max(4, 9 - state.level * 0.7);
+        const fromLeft = Math.random() < 0.5;
+        state.inkSpills.push({
+          x: fromLeft ? 50 : LOGICAL_W - 50,
+          y: 120 + Math.random() * 210,
+          vx: (fromLeft ? 1 : -1) * (22 + Math.random() * 18 + state.level * 3),
+          vy: (Math.random() - 0.5) * 14,
+          radius: 22,
+          maxRadius: 34 + Math.min(14, state.level * 2),
+          life: 14,
+        });
+      }
     }
 
     for (let i = state.inkSpills.length - 1; i >= 0; i--) {
@@ -940,9 +944,24 @@
     ctx.drawImage(parchmentCanvas, 0, 0);
 
     drawWaterPipes();
-    for (const m of clepsydraMachines) drawClepsydraMachine(m);
-    for (const v of vessels) drawWaterVessel(v);
+    const activeMachines = state.isTutorial ? [clepsydraMachines[0]] : clepsydraMachines;
+    const activeVessels = state.isTutorial ? [vessels[0]] : vessels;
+    for (const m of activeMachines) drawClepsydraMachine(m);
+    for (const v of activeVessels) drawWaterVessel(v);
     drawPressureGauge();
+
+    if (state.isTutorial) {
+      ctx.save();
+      ctx.fillStyle = "rgba(44, 34, 24, 0.85)";
+      ctx.font = "bold 14px Georgia, serif";
+      ctx.textAlign = "center";
+      ctx.fillText(
+        "Tutorial: Draw ink strokes to fill the vessel to 75%, then press [1] or click the gate on the green ring!",
+        LOGICAL_W / 2,
+        36
+      );
+      ctx.restore();
+    }
 
     for (const s of state.strokes) drawStroke(s);
     if (state.activeStroke) drawStroke(state.activeStroke);
@@ -1012,8 +1031,9 @@
   }
 
   levelSelectBtn.addEventListener("click", () => {
-    selectedStartLevel = (selectedStartLevel % 3) + 1;
-    levelSelectBtn.textContent = `Level: Cycle ${selectedStartLevel}`;
+    selectedStartLevel = (selectedStartLevel + 1) % 4; // 0: Tutorial, 1..3: Cycle 1..3
+    levelSelectBtn.textContent =
+      selectedStartLevel === 0 ? "Level: Tutorial" : `Level: Cycle ${selectedStartLevel}`;
   });
 
   startBtn.addEventListener("click", () => {
