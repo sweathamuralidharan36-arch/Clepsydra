@@ -256,7 +256,9 @@
       playTone(660, 0.12, "sine", 0.06);
     } else {
       state.combo = 1;
-      playTone(m.gateOpen ? 380 : 240, 0.09, "triangle", 0.04);
+      gauge.pressure = Math.min(1, gauge.pressure + 0.1);
+      spawnParticles(m.gateX, m.gateY, "#9e2a2b", 10);
+      playTone(180, 0.14, "sawtooth", 0.05);
     }
   }
 
