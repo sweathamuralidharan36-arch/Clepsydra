@@ -1,0 +1,57 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Ink-Stroke Clepsydra</title>
+  <link rel="stylesheet" href="style.css" />
+</head>
+<body>
+  <div class="parchment-frame">
+    <header class="hud">
+      <div class="hud-left">
+        <h1 class="game-title">Ink-Stroke Clepsydra</h1>
+        <div class="stats">
+          <span class="stat-pill">Score: <strong id="score">0</strong></span>
+          <span class="stat-pill">Combo: <strong id="combo">x1</strong></span>
+          <span class="stat-pill">Cycle: <strong id="level">1</strong></span>
+        </div>
+      </div>
+
+      <div class="hud-right">
+        <div class="ink-meter-wrap" title="Brush Ink Reservoir">
+          <span class="ink-label">Ink</span>
+          <div class="ink-bar">
+            <div id="ink-fill" class="ink-fill"></div>
+          </div>
+        </div>
+        <button id="mute-btn" class="ink-btn" aria-label="Toggle Sound">Sound: On</button>
+        <button id="pause-btn" class="ink-btn">Pause</button>
+      </div>
+    </header>
+
+    <main class="canvas-wrap">
+      <canvas id="game-canvas"></canvas>
+
+      <div id="overlay" class="overlay">
+        <div class="overlay-card">
+          <h2 id="overlay-title">Ink-Stroke Clepsydra</h2>
+          <p id="overlay-desc">
+            Draw calligraphic ink strokes on the parchment to guide
+            <strong>Golden Drops</strong> into the Clepsydra basin and deflect
+            <strong>Ash Embers</strong> away.
+          </p>
+          <ul class="instructions">
+            <li><strong>Drag</strong> mouse or finger to paint an ink stroke.</li>
+            <li>Strokes dry and fade after a few seconds.</li>
+            <li>Keep the Clepsydra basin from running dry!</li>
+          </ul>
+          <button id="start-btn" class="ink-btn primary">Begin Cycle</button>
+        </div>
+      </div>
+    </main>
+  </div>
+
+  <script src="game.js"></script>
+</body>
+</html>
